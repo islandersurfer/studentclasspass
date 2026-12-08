@@ -182,6 +182,11 @@
                                 <button onclick="openCopyTextModal()" class="w-full bg-emerald-600 text-white font-bold text-xs py-3 rounded-lg shadow-sm hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2">
                                     <span>📋</span> View Data (Copy to Clipboard)
                                 </button>
+                                <!-- NEW BUTTON ADDED HERE -->
+                                <button id="syncSheetBtn" onclick="syncToGoogleSheet()" class="w-full bg-blue-600 text-white font-bold text-xs py-3 rounded-lg shadow-sm hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
+                                    <span>☁️</span> Send Data to Google Sheet
+                                </button>
+                                <!-- NEW BUTTON Ends HERE -->
                                 <button onclick="clearAllSessions()" class="w-full bg-red-50 text-red-600 text-xs py-2 rounded-lg border border-red-100 mt-2">Clear All Logs</button>
                             </div>
                         </div>
@@ -712,6 +717,74 @@
             link.click();
             URL.revokeObjectURL(url);
         };
+        /// Make button syng to google Sheets automatically and put data at top//
+        window.syncToGoogleSheet = async function() {
+                    if (sessions.length === 0) {
+                        alert("No data to send yet!");
+                        return;
+                    }
+
+                    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx0C3KQoCdLSS__6L-ZX1A5UfrI9p7VZlwdS1_CO-pJJZqfYxUElOGr-kZuHoXoU1VvOw/exec";
+                    const btn = document.getElementById('syncSheetBtn');
+                    const originalHTML = btn.innerHTML;
+                    
+                    btn.disabled = true;
+                    btn.innerHTML = "<span>⏳</span> Sending to Sheet...";
+
+                    // Format rows in the exact same column order as your table
+                    const rowsToSend = sessions.map(s => {
+                        const inT = s.inTime ? formatTime(s.inTime) : "STILL OUT";
+                        const dateAndDay = formatDateAndDay(s.outTime);
+
+                        const flags = [];
+                        if (s.reason === 'Restroom') {
+                            if (s.duration && (s.duration / 60000) > 10) {
+                                flags.push("Over 10");
+                            }
+                            if (s.isMultiUse) {
+                                flags.push("Twice");
+                            }
+                        }
+                        const flagMark = flags.join(", ");
+
+                        return [
+                            s.name,
+                            `P${s.period}`,
+                            s.reason,
+                            dateAndDay,
+                            formatTime(s.outTime),
+                            inT,
+                            formatDuration(s.duration),
+                            flagMark
+                        ];
+                    });
+                    // push header to bottom of student data
+                    //const headerRow = ["NAME", "PERIOD", "REASON", "DATE", "OUT TIME", "IN TIME", "DURATION", "FLAGS"];
+                    rowsToSend.push(["NAME", "PERIOD", "REASON", "DATE", "OUT TIME", "IN TIME", "DURATION", "FLAGS"]);
+                    //
+
+                    try {
+                        await fetch(WEB_APP_URL, {
+                            method: "POST",
+                            mode: "no-cors",
+                            headers: { "Content-Type": "text/plain" },
+                            body: JSON.stringify(rowsToSend)
+                        });
+
+                        btn.innerHTML = "<span>✅</span> Sent to Google Sheet!";
+                        btn.classList.replace('bg-blue-600', 'bg-green-600');
+                        setTimeout(() => {
+                            btn.innerHTML = originalHTML;
+                            btn.classList.replace('bg-green-600', 'bg-blue-600');
+                            btn.disabled = false;
+                        }, 3000);
+                    } catch (error) {
+                        alert("Error sending data to Google Sheet. Check your internet connection or Web App URL.");
+                        btn.innerHTML = originalHTML;
+                        btn.disabled = false;
+                    }
+                };
+        // end of google sync//
 
         window.onload = () => {
             loadData();
